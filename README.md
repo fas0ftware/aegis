@@ -1,7 +1,7 @@
 # Aegis
 
 [![CI](https://github.com/fas0ftware/aegis/actions/workflows/ci.yml/badge.svg)](https://github.com/fas0ftware/aegis/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-0.2.0-blue)
+![Version](https://img.shields.io/badge/version-0.3.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 
@@ -64,6 +64,13 @@ none (high 3, medium 2, low 1). *Info* and *unknown* do not count.
 - `--only firewall,ssh-keys` to run some checks; `--strict` exits 1 if any check fails;
 - `--save` writes `~/.local/state/aegis/status.json` (mode 600) for dashboards such as
   [Olympos](https://github.com/fas0ftware/olympos). `contrib/systemd/` has a daily timer.
+
+A TCP port you opened on purpose (say, a server your phone app talks to) can be named
+so it no longer warns; any other port still does:
+
+```sh
+AEGIS_EXPECTED_PORTS=8090 aegis check          # or in ~/.config/aegis/env for the timer
+```
 
 ## Privacy and safety
 
