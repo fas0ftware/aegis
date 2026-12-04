@@ -114,6 +114,24 @@ def test_exposed_services():
     assert one(p, "exposed-services").status == "info"
 
 
+def test_expected_ports_are_not_a_warning():
+    p = demo.probe()
+    p.commands[("ss", "-ltnuH")] = (0, "tcp LISTEN 0 5 0.0.0.0:8090 0.0.0.0:*\n"
+                                       "udp UNCONN 0 0 0.0.0.0:5353 0.0.0.0:*\n")
+    p.environ["AEGIS_EXPECTED_PORTS"] = " 8090, nonsense,"
+    r = one(p, "exposed-services")
+    assert r.status == "pass", r.summary
+    assert r.summary.startswith("only expected TCP services listen on the network: 8090")
+    assert r.details == ["tcp 0.0.0.0:8090 (expected)", "udp 0.0.0.0:5353"]
+    # a new, unexpected one still warns, and the expected one is counted apart
+    p.commands[("ss", "-ltnuH")] = (0, "tcp LISTEN 0 5 0.0.0.0:8090 0.0.0.0:*\ntcp LISTEN 0 5 [::]:22 [::]:*\n")
+    r = one(p, "exposed-services")
+    assert (r.status, r.summary) == ("warn", "1 TCP service(s) listen on the network (and 1 expected)")
+    # UDP ports are not in the list, and a bare 8090 does not match 18090
+    p.commands[("ss", "-ltnuH")] = (0, "tcp LISTEN 0 5 0.0.0.0:18090 0.0.0.0:*\n")
+    assert one(p, "exposed-services").status == "warn"
+
+
 # --- kernel, session --------------------------------------------------------------------------
 
 def test_kernel_switches():

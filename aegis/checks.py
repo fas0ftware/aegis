@@ -316,11 +316,18 @@ def exposed_services(probe, r):
         (tcp if proto == "tcp" else udp).append(f"{proto} {host or '*'}:{port}")
     tcp, udp = sorted(set(tcp)), sorted(set(udp))
     r.details = tcp + udp
+    # AEGIS_EXPECTED_PORTS=8090,8470: TCP ports you opened on purpose (a phone app's server).
+    expected = {p.strip() for p in probe.env("AEGIS_EXPECTED_PORTS").split(",") if p.strip().isdigit()}
+    meant = [t for t in tcp if t.rsplit(":", 1)[1] in expected]
+    tcp = [t for t in tcp if t not in meant]
+    if meant:
+        r.details = [f"{t} (expected)" if t in meant else t for t in r.details]
     known_udp = {"5353", "68", "546", "5355", "3702"}
     odd_udp = [u for u in udp if u.rsplit(":", 1)[1] not in known_udp and int(u.rsplit(":", 1)[1]) < 32768]
     if tcp:
         r.status = "warn"
-        r.summary = f"{len(tcp)} TCP service(s) listen on the network"
+        r.summary = f"{len(tcp)} TCP service(s) listen on the network" + (
+            f" (and {len(meant)} expected)" if meant else "")
         r.fix = ["See which program owns each one:", "$ sudo ss -ltnp",
                  "Stop what you do not need, or make it listen on 127.0.0.1 only; keep the firewall on."]
     elif odd_udp:
@@ -328,7 +335,9 @@ def exposed_services(probe, r):
         r.summary = f"no TCP services; UDP listeners: {', '.join(odd_udp)}"
     else:
         r.status = "pass"
-        r.summary = "no TCP service listens on the network" + (
+        r.summary = ("only expected TCP services listen on the network: "
+                     + ", ".join(t.rsplit(":", 1)[1] for t in meant) if meant
+                     else "no TCP service listens on the network") + (
             " (UDP: discovery services such as mDNS only)" if udp else "")
 
 
