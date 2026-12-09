@@ -515,36 +515,62 @@ def _snap_revs(text: str) -> dict[str, str]:
     return out
 
 
+# Browsers (and the mail client, which also renders untrusted HTML) as Flatpak application ids.
+BROWSER_FLATPAKS = ("org.mozilla.firefox", "org.mozilla.Thunderbird", "org.chromium.Chromium", "com.google.Chrome",
+                    "com.brave.Browser", "com.vivaldi.Vivaldi", "com.opera.Opera", "com.microsoft.Edge",
+                    "io.gitlab.librewolf-community", "org.torproject.torbrowser-launcher", "one.ablaze.floorp",
+                    "app.zen_browser.zen")
+FLATPAK_APPS = ("flatpak", "list", "--app", "--columns=application")
+# --cached: from what the last update check downloaded; Aegis never goes to the network.
+FLATPAK_UPDATES = ("flatpak", "remote-ls", "--updates", "--app", "--cached", "--columns=application")
+
+
+def _flatpak_ids(probe, argv) -> set[str]:
+    out = probe.run(list(argv))
+    if out is None or out[0] != 0:
+        return set()
+    return {line.strip() for line in out[1].splitlines() if line.strip() and not line.startswith("Application")}
+
+
 @check("browser-updates", "Browser updates", "medium",
        "The browser opens untrusted pages all day, so its security fixes matter most and attackers "
        "use a fixed bug within days. A snap browser is updated automatically, but only after it is "
        "closed: one that stays open for weeks keeps running the old version while the new one "
-       "waits on disk. (Browsers from apt are covered by the security updates check.)")
+       "waits on disk. A Flatpak browser is updated only when `flatpak update` runs (or the software "
+       "centre does it). (Browsers from apt are covered by the security updates check.)")
 def browser_updates(probe, r):
+    installed, waiting, fix = [], [], []
     listed = probe.run(["snap", "list"])
-    if listed is None or listed[0] != 0:
-        r.status, r.summary = "info", "no snap packages; browsers from apt are covered by the update checks"
-        return
-    installed = {n: rev for n, rev in _snap_revs(listed[1]).items() if n in BROWSER_SNAPS}
+    if listed is not None and listed[0] == 0:
+        snaps = {n: rev for n, rev in _snap_revs(listed[1]).items() if n in BROWSER_SNAPS}
+        files = (probe.listdir("/var/lib/snapd/snaps") or []) if snaps else []
+        names = []
+        for name, rev in sorted(snaps.items()):
+            installed.append(name)
+            downloaded = [int(f[len(name) + 1:-5]) for f in files
+                          if f.startswith(name + "_") and f.endswith(".snap") and f[len(name) + 1:-5].isdigit()]
+            if rev.isdigit() and downloaded and max(downloaded) > int(rev):
+                waiting.append(f"{name}: running revision {rev}, revision {max(downloaded)} is downloaded and waits")
+                names.append(name)
+        if names:
+            fix += ["Close the browser completely (all windows); snap installs the waiting version then. Or:",
+                    f"$ snap refresh {' '.join(names)}"]
+    flatpaks = sorted(_flatpak_ids(probe, FLATPAK_APPS) & set(BROWSER_FLATPAKS))
+    if flatpaks:
+        installed += [f"{a} (Flatpak)" for a in flatpaks]
+        due = sorted(_flatpak_ids(probe, FLATPAK_UPDATES) & set(flatpaks))
+        waiting += [f"{a} (Flatpak): an update is available" for a in due]
+        if due:
+            fix += ["Update the Flatpak browser (then restart it):", f"$ flatpak update {' '.join(due)}"]
     if not installed:
-        r.status, r.summary = "info", "no snap browser installed"
+        r.status, r.summary = "info", "no snap or Flatpak browser; browsers from apt are covered by the update checks"
         return
-    files = probe.listdir("/var/lib/snapd/snaps") or []
-    waiting, names = [], []
-    for name, rev in sorted(installed.items()):
-        downloaded = [int(f[len(name) + 1:-5]) for f in files
-                      if f.startswith(name + "_") and f.endswith(".snap") and f[len(name) + 1:-5].isdigit()]
-        if rev.isdigit() and downloaded and max(downloaded) > int(rev):
-            waiting.append(f"{name}: running revision {rev}, revision {max(downloaded)} is downloaded and waits")
-            names.append(name)
     if waiting:
-        r.status, r.details = "warn", waiting
-        r.summary = f"{len(waiting)} browser update(s) downloaded but not installed: close the browser"
-        r.fix = ["Close the browser completely (all windows); snap installs the waiting version then. Or:",
-                 f"$ snap refresh {' '.join(names)}"]
+        r.status, r.details, r.fix = "warn", waiting, fix
+        r.summary = f"{len(waiting)} browser update(s) not installed yet"
     else:
         r.status = "pass"
-        r.summary = f"no downloaded update is waiting ({', '.join(sorted(installed))})"
+        r.summary = f"no browser update is waiting ({', '.join(installed)})"
 
 
 @check("bluetooth", "Bluetooth visibility", "low",

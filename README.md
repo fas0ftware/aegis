@@ -48,7 +48,7 @@ systemd say *unknown* elsewhere.
 | `ssh-keys` | medium | private keys without a passphrase (only the key header's cipher name is decoded) |
 | `path` | medium | `.` or world-writable folders in `PATH` (symlinks such as `/bin` are followed) |
 | `backups` | medium | the newest good backup in [Mnemosyne](https://github.com/fas0ftware/mnemosyne)'s status file |
-| `browser-updates` | medium | a snap browser (Firefox, Chromium, Brave, Vivaldi, Opera, Thunderbird) whose newer revision is already downloaded but waits for the browser to be closed (`snap list` and `/var/lib/snapd/snaps`, no network) |
+| `browser-updates` | medium | a snap browser (Firefox, Chromium, Brave, Vivaldi, Opera, Thunderbird) whose newer revision is already downloaded but waits for the browser to be closed (`snap list` and `/var/lib/snapd/snaps`, no network); since 0.4 also a Flatpak browser (Firefox, Chrome, Chromium, Brave, Vivaldi, Opera, Edge, LibreWolf, Tor Browser, Floorp, Zen, Thunderbird) with an update available (`flatpak remote-ls --updates --cached`: what the last update check already knows, no network) |
 | `open-wifi` | medium | saved Wi-Fi networks without a password (or WEP) that join automatically (`nmcli`) |
 | `bluetooth` | low | Bluetooth on and discoverable (`bluetoothctl show`) |
 | `secure-boot` | low | Secure Boot on (`mokutil`) |
@@ -99,7 +99,7 @@ escaping. CI also runs Aegis on its own runner (read-only) and bandit.
 
 - ~~Olympos shows the Aegis score and the failing checks.~~ Done in Olympos 0.5 (reads `--save`'s status file).
 - ~~More checks: Bluetooth discoverable, browser updates.~~ Done in 0.2, with saved open Wi-Fi networks.
-- More checks: USB guard, failed logins (as root), Flatpak browsers.
+- More checks: USB guard, failed logins (as root). ~~Flatpak browsers~~: done in 0.4.
 - Fedora (dnf-automatic) and Arch support for the update checks.
 
 ## License

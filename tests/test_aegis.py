@@ -256,6 +256,24 @@ def test_browser_updates_from_downloaded_revisions():
     assert by_id("browser-updates", fake(commands={("snap", "list"): (0, "Name Version Rev\ncore24 1 2\n")})).status == "info"
 
 
+def test_browser_updates_from_flatpak():
+    from aegis.checks import FLATPAK_APPS, FLATPAK_UPDATES
+    apps = (0, "org.mozilla.firefox\ncom.brave.Browser\norg.gnome.Calculator\n")
+
+    def run(updates):
+        return by_id("browser-updates", fake(commands={FLATPAK_APPS: apps, FLATPAK_UPDATES: (0, updates)}))
+    r = run("com.brave.Browser\norg.gnome.Calculator\n")
+    assert r.status == "warn" and r.details == ["com.brave.Browser (Flatpak): an update is available"]
+    assert r.fix[-1] == "$ flatpak update com.brave.Browser", "only browsers count, not the calculator"
+    r = run("")
+    assert r.status == "pass" and "org.mozilla.firefox (Flatpak)" in r.summary
+    both = by_id("browser-updates", fake(commands={("snap", "list"): (0, SNAPS), FLATPAK_APPS: apps,
+                                                   FLATPAK_UPDATES: (0, "org.mozilla.firefox\n")},
+                                         modes={"/var/lib/snapd/snaps/brave_711.snap": stat.S_IFREG | 0o600}))
+    assert both.status == "warn" and len(both.details) == 2 and both.fix[1] == "$ snap refresh brave"
+    assert "--cached" in FLATPAK_UPDATES, "never goes to the network"
+
+
 def test_bluetooth():
     def bt(text):
         return by_id("bluetooth", fake(commands={("bluetoothctl", "show"): (0, text)}))
