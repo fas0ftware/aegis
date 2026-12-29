@@ -1,0 +1,6 @@
+# Cut-off key headers in the demo, the tests and the code that looks for keys: no key material.
+f5d8bf2926be56a4fdc78be947fddaee76befb31:aegis/demo.py:private-key:19
+f5d8bf2926be56a4fdc78be947fddaee76befb31:aegis/demo.py:private-key:23
+f5d8bf2926be56a4fdc78be947fddaee76befb31:aegis/checks.py:private-key:498
+f5d8bf2926be56a4fdc78be947fddaee76befb31:tests/test_aegis.py:private-key:164
+f5d8bf2926be56a4fdc78be947fddaee76befb31:tests/test_aegis.py:private-key:166
